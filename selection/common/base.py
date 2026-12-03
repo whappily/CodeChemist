@@ -4,7 +4,6 @@ import ast
 from tree_sitter_language_pack import get_parser
 from benchmarks.multipl_e.translators.generic import translate_tests
 import io, contextlib
-from benchmarks.multipl_e.translators.cpp import Translator
 from .java import snake_to_camel
 
 
@@ -88,7 +87,6 @@ print(check(tests,outputs))
 '''
     return testgen
 
-translator=Translator()
 
 
 def extract_fns_from_ast(source_code):
@@ -132,105 +130,3 @@ def extract_fns_from_ast_cpp(source_code):
                                                in_type.append(child3.text.decode())
 
     return fn,in_type,outtype
-
-
-# python元组转成cpp
-# def py2cpptuple():
-    
-
-def cpptestgens(tests,outputs,in_types,out_type):
-    # print(outputs)
-    cpptests=[]
-    cppoutputs=[]
-    flag=False
-    for i,(test,output) in enumerate(zip(tests,outputs)):
-        flag=False
-        if '<str>' in output:
-            outputs=output.split('<str>')[1]
-       
-        test=test[0:-1]+',)'
-        test2=[]
-        # print(test)
-        try:
-            test = ast.literal_eval(test)
-        except:
-            continue
-        for test0,in_type in zip(test,in_types):
-            match in_type:
-                case "int":
-                    try:
-                       test2.append(int(test0))
-                    except:
-                        continue
-                case "map<char,int>":
-                    flag=True
-                case _:
-                    test2.append(test0)
-        test=tuple(test2)      
-        cpptest=pyexpr2cpp(translator,f'{test}',flag) 
-        match out_type[0]:
-            case 'char':
-                flag=True
-            case "map<char,int>":
-                flag=True
-        cpptest=cpptest[1:-1]
-        cpptests.append(cpptest)
-        if out_type[0]=='vector<string>':
-            output = ast.literal_eval(output)
-            output2=[]
-            if isinstance(output, tuple):
-                for out1 in output:
-                    if not isinstance(output, str):
-                         output2.append(str(out1))
-                output=output2
-        if out_type[0]=='vector<int>':
-            output = ast.literal_eval(output)
-            output2=[]
-            if isinstance(output, tuple) or isinstance(output, list):
-                for out1 in output:
-                    if out1!=None:
-                        try:
-                            output2.append(int(out1))
-                        except:
-                            pass
-                output=output2
-        if out_type[0]=='string':
-            output=f'"{output.strip('"').strip("'")}"'
-        cppout=pyexpr2cpp(translator,str(output),flag)
-        match out_type[0]:
-            case 'string':
-                cppout=f'"{cppout.strip('"').strip("'")}"'
-        cppoutputs.append(cppout)
-    return cpptests,cppoutputs
-    
-def cppinputsgens(tests,in_types):
-    cpptests=[]
-
-    for i,test in enumerate(tests):
-        flag=False
-        test=test[0:-1]+',)'
-        test2=[]
-        try:
-            test = ast.literal_eval(test)
-        except:
-            continue
-        for test0,in_type in zip(test,in_types):
-            match in_type:
-                case "int":
-                    try:
-                       test2.append(int(test0))
-                    except:
-                        continue
-                case "map<char,int>":
-                    flag=True
-                case _:
-                    test2.append(test0)
-        test=tuple(test2)      
-        cpptest=pyexpr2cpp(translator,f'{test}',flag) 
-        cpptest=cpptest[1:-1]
-        cpptests.append(cpptest)
-       
-    return cpptests
-
-
-    

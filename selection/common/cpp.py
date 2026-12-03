@@ -1,9 +1,9 @@
+from .base import extract_fns_from_ast_cpp
 from utils.project_paths import project_path
 from benchmarks.multipl_e.translators.cpp import Translator as Translator0
 from benchmarks.multipl_e.translators.cpp_no_type import Translator
 from benchmarks.multipl_e.translators.generic import translate_tests
 import ast
-from tree_sitter_language_pack import get_parser
 import os
 import io, contextlib
 
@@ -16,7 +16,7 @@ def translate_exprcpp(translator, py_expr: ast.AST,flag=False):
     match py_expr:
         case ast.Constant(value=s):
             return translator.gen_literal(s,flag)
-        case ast.UnaryOp(op=ast.USub(), operand=ast.Constant(value=n)) if type(3) in [int, float]:
+        case ast.UnaryOp(op=ast.USub(), operand=ast.Constant(value=n)) if type(n) in (int, float):
             return translator.gen_literal(-n,flag)
         case ast.Name(id):
             if isinstance(id, str):
@@ -55,37 +55,6 @@ def pyexpr2cpp(translator,pystr,flag=False):
     except:
         return ''
     return aa[0]
-
-def extract_fns_from_ast_cpp(source_code):
-    parser = get_parser('cpp')
-    # 解析 C++ 代码
-    tree = parser.parse(bytes(source_code, 'utf8'))
-    # 获取语法树的根节点
-    root_node = tree.root_node
-    outtype=[]
-    fn=None
-    in_type=[]
-    for child in root_node.children:
-        
-        if child.type=='function_definition':
-            for child0 in child.children:
-                # print(child0.type,child0.text.decode())
-                if child0.type in ['sized_type_specifier','type_identifier','primitive_type','template_type','qualified_identifier']:
-                    outtype.append(child0.text.decode())
-                if child0.type=='function_declarator':
-                    for child1 in child0.children:
-                        if child1.type=='identifier':
-                            fn=child1.text.decode()
-                        if child1.type=='parameter_list':
-                            for child2 in child1.children:
-                                if child2.type=='parameter_declaration':
-                                    for child3 in child2.children:
-                                        if child3.type in ['sized_type_specifier','type_identifier','primitive_type','template_type','qualified_identifier']:
-                                               in_type.append(child3.text.decode())
-
-    return fn,in_type,outtype
-
-
 
 def pytest2cpp(py_tests,py_prompt):
     translator=Translator0()
@@ -191,7 +160,7 @@ def cpptestgens(tests,outputs,in_types,out_type):
 
 
 
-#include <map>
+CPP_TEST_HEADERS = """#include <map>
 #undef NDEBUG
 #include<assert.h>
 #include <iostream>
@@ -210,6 +179,8 @@ def cpptestgens(tests,outputs,in_types,out_type):
 #include <optional>
 #include <variant>
 #include <any>
+"""
+
 
 def cpptestsingen0(fnname,ins):
 
@@ -225,66 +196,31 @@ int main(){{
 
 
 
-def cppinputsgens0(tests,in_types):
-    cpptests=[]
-    flag=False
-    for test in tests:
-        flag=False
-        test=test[0:-1]+',)'
-        test2=[]
+def cppinputsgens0(tests, in_types):
+    return [cpp_input for cpp_input, _ in translate_cpp_inputs(tests, in_types)]
+
+
+def translate_cpp_inputs(tests, in_types):
+    for source in tests:
         try:
-            test = ast.literal_eval(test)
-        except:
+            args = ast.literal_eval(source)
+            if not isinstance(args, tuple):
+                args = (args,)
+        except (SyntaxError, ValueError):
             continue
-        for test0,in_type in zip(test,in_types):
-            match in_type:
-                case "int":
-                    try:
-                       test2.append(int(test0))
-                    except:
-                        continue
-                case "map<char,int>":
-                    flag=True
-                case _:
-                    test2.append(test0)
-        test=tuple(test2)      
-        cpptest=pyexpr2cpp(translator,f'{test}',flag) 
-        cpptest=cpptest[1:-1]
-        cpptests.append(cpptest)
-    return cpptests
-
-
-# def cppinputsgens0(tests,in_types):
-#     cpptests=[]
-#     flag=False
-#     pyins=[]
-#     for tein in tests:
-#         flag=False
-#         tein=tein[0:-1]+',)'
-#         test2=[]
-#         try:
-#             tein = ast.literal_eval(tein)
-#         except:
-#             continue
-#         for test0,in_type in zip(tein,in_types):
-#             match in_type:
-#                 case "int":
-#                     try:
-#                        test2.append(int(test0))
-#                     except:
-#                         continue
-#                 case "map<char,int>":
-#                     flag=True
-#                 case _:
-#                     test2.append(test0)
-#         test2=tuple(test2)  
-#         cpptest=pyexpr2cpp(translator,f'{test2}',flag) 
-#         cpptest=cpptest[1:-1]
-#         cpptests.append(cpptest)
-#         pyins.append(list(test2))
-#     return cpptests,pyins
-
-
+        converted = []
+        character_keys = False
+        for value, input_type in zip(args, in_types):
+            if input_type == "int":
+                try:
+                    value = int(value)
+                except (TypeError, ValueError):
+                    continue
+            elif input_type == "map<char,int>":
+                character_keys = True
+            converted.append(value)
+        translated = pyexpr2cpp(Translator(), repr(tuple(converted)), character_keys)
+        yield translated[1:-1], converted
 
 
 def genwork(cppcode,cppcase,task_id,codeid,testid,tmp):

@@ -1,8 +1,9 @@
-from evaluation.humaneval_runnereval.execution import check_correctness_cpp
+from selection.common.base import genpytest
+from selection.common.cpp import genwork, pytest2cpp
+from evaluation.humanevalxeval.execution import check_correctness_cpp
 from utils.core_utils import logger,IMPORT_HELPER
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from utils.core_utils import logger
 from utils.code_utils import extract_code
 
 
@@ -62,5 +63,4 @@ def bestofnitem(cppitem,caseitem,tmp):
     logger.info(f"{cppitem['task_id']}  max_key:{max_key}")
     logger.info(f"bestresult:{bestresult}")
 
-    del cppitem
     return int(max_key),bestresult

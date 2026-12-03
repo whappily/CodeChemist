@@ -1,6 +1,6 @@
 import os
 import subprocess
-from pathlib import path_utils
+from pathlib import Path
 
 from .generic_eval import main
 
@@ -16,7 +16,7 @@ LANG_EXT = ".rs"
 
 
 def eval_script(strpath,id):
-    path=path_utils(strpath)
+    path=Path(strpath)
     basename = ".".join(str(path).split(".")[:-1])
     status=''
     try:
@@ -64,7 +64,7 @@ def eval_script(strpath,id):
 
 
 def eval_script_out(strpath,expectout,id):
-    path=path_utils(strpath)
+    path=Path(strpath)
     basename = ".".join(str(path).split(".")[:-1])
 
     try:

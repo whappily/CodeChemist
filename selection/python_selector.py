@@ -11,12 +11,12 @@ from concurrent.futures import ThreadPoolExecutor
 from utils.core_utils import logger, write_jsonls,write_jsonl
 from utils.io_utils import read_jsonl,read_jsonl_batch
 from mmengine.config import Config
-from selection.bases.python import PtestProcess,testcode,extract_backtick_contents,extract_arguments_from_ast
-from evaluation.humaneval_runnereval.execution_output import py_correctness_output
+from selection.common.python import PtestProcess,testcode,extract_backtick_contents,extract_arguments_from_ast
+from evaluation.humanevalxeval.execution_output import py_correctness_output
 from models import build_model
 from collections import Counter
 import numpy as np
-from pathlib import path_utils
+from pathlib import Path
 
 def PtestProcess_mbpp(item):
     text=item['pytests']
@@ -94,7 +94,7 @@ def testcaseval(args,batchpy,batchtest):
                 
             for index,pythoncode in enumerate(item['pythoncode']):
                 test_code=pythoncode+'\n'+testcode(pyfns,Ptests)
-                snippet_f=path_utils(f'tmp/python/{item['name']}/{index}.py')
+                snippet_f=Path(f'tmp/python/{item['name']}/{index}.py')
                 snippet_f.parent.mkdir(parents=True, exist_ok=True) 
                 snippet_f.write_text(test_code)
                 args1=(test_code,item['task_id'], 'python','tmp/python')

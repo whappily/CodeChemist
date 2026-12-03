@@ -1,4 +1,4 @@
-from pathlib import path_utils
+from pathlib import Path
 
 from .generic_eval import main
 from .safe_subprocess import run
@@ -7,7 +7,7 @@ LANG_NAME = "C++"
 LANG_EXT = ".cpp"
 
 
-def eval_script(path: path_utils):
+def eval_script(path: Path):
     basename = ".".join(str(path).split(".")[:-1])
     build_result = run(["g++", path, "-o", basename, "-std=c++17"])
     if build_result.exit_code != 0:

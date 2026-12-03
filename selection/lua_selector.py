@@ -2,11 +2,12 @@ from benchmarks.multipl_e.translators.lua import Translator
 from typing import *
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from evaluation.humaneval_runnereval.execution import check_correctness
+from evaluation.humanevalxeval.execution import check_correctness
 # from .utils import IMPORT_HELPER, read_dataset, stream_jsonl_all, estimate_pass_at_k
-from utils.core_utils import logger,logger,extract_code
-from selection.Ours.cppOurs import genpytest
-from selection.bases.lua import pytest2lua
+from utils.code_utils import extract_code
+from utils.core_utils import logger
+from selection.common.base import genpytest
+from selection.common.lua import pytest2lua
 translator=Translator()
 import os
 
@@ -26,7 +27,7 @@ def bestofnitem(item,caseitem,tmp):
             os.makedirs(tmp_dir,exist_ok=True)
         name=os.path.join(tmp_dir,f'Main_{testid}.lua')
         open(name, 'w').write(testcode)
-        args=(str(codeid),name,'lua',tmp_dir,f'Main_{testid}')
+        args = (name, codeid, task_id, 'lua')
         return args
     
     def submit_tasks(executor):
@@ -54,7 +55,8 @@ def bestofnitem(item,caseitem,tmp):
         for futures in submit_tasks(executor):
             for future in futures:
                 result = future.result()
-                lastresults[result["task_id"]].append(result["passed"]) 
+                for code_id, passed in result.items():
+                    lastresults[code_id].append(passed)
                     
     for key, result in lastresults.items():
         bestresult.append({key:sum(result)/len(result)})

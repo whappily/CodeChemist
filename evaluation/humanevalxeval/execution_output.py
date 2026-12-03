@@ -1,18 +1,15 @@
 from utils.project_paths import project_path
-import io
+from .execution_context import (
+    TimeoutException, WriteOnlyStringIO, chdir, create_tempdir,
+    redirect_stdin, reliability_guard, swallow_io, time_limit,
+)
 import os
-import signal
-import random
 import gzip
 import json
-import tempfile
 import platform
 import subprocess
-import contextlib
-import faulthandler
 import multiprocessing
 from typing import *
-from ..safe_subprocess import run
 env = os.environ.copy()
 env["LUA_PATH"] = project_path("datasets", "luaunit", "?.lua") + ";;"
 def dicts_to_jsonl(data_list: list, filename: str, compress: bool = True) -> None:
@@ -45,79 +42,6 @@ def dicts_to_jsonl(data_list: list, filename: str, compress: bool = True) -> Non
 
 
 
-
-
-
-
-
-# def check_correctness_output_rust(
-#         task_id: str,
-#         codeid,
-#         name: str,
-#         language_type: str,
-#         tmp_dir: str = None,
-#         name2=None,
-#         timeout: float = 10.0,):
-        
-#     def unsafe_execute():
-#         import os
-#         import subprocess
-#         import tempfile
-#         RUST_DIR=tmp_dir
-        
-#         try:
-#             # Run cargo check and capture output
-#             cargo_check_cmd = ["cargo", "check", "--bin", file_prefix, "--message-format", "json"]
-#             result_check = subprocess.run(
-#                 cargo_check_cmd, 
-#                 capture_output=True, 
-#                 text=True, 
-#                 cwd=RUST_DIR
-#             )
-            
-#             compilation_output = result_check.stdout + result_check.stderr
-            
-            
-#             # 0 means success
-#             if result_check.returncode == 0:
-#                 compilation_success = True
-                
-#                 # Execution pipeline
-#                 cargo_test_cmd = ["cargo", "test", "--bin", file_prefix, "--message-format", "json"]
-#                 result_test = subprocess.run(
-#                     cargo_test_cmd,
-#                     capture_output=True,
-#                     text=True,
-#                     cwd=RUST_DIR
-#                 )
-                
-#                 execution_output = result_test.stdout 
-#                 print(execution_output)
-                
-#                 if result_test.returncode == 0:
-#                     result.append("passed")
-#                 else:
-#                     result.append("failed")
-#             else:
-#                 result.append(f"failed")
-                
-#         except Exception as e:
-#             result.append(f"failed: unexpected error - {str(e)}")
-        
-        
-                
-#         manager = multiprocessing.Manager()
-#         result = manager.list()
-
-#         p = multiprocessing.Process(target=unsafe_execute)
-#         p.start()
-#         p.join(timeout=timeout + 1)
-#         if p.is_alive():
-#             p.kill()
-
-#         if not result:
-#             result.append("failed")
-#         return {codeid:result[0]}
 
 
 
@@ -365,145 +289,3 @@ def py_correctness_output(
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
 # ============================================================================
-@contextlib.contextmanager
-def time_limit(seconds: float):
-    def signal_handler(signum, frame):
-        raise TimeoutException("Timed out!")
-
-    signal.setitimer(signal.ITIMER_REAL, seconds)
-    signal.signal(signal.SIGALRM, signal_handler)
-    try:
-        yield
-    finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-
-
-@contextlib.contextmanager
-def swallow_io():
-    stream = WriteOnlyStringIO()
-    with contextlib.redirect_stdout(stream):
-        with contextlib.redirect_stderr(stream):
-            with redirect_stdin(stream):
-                yield stream
-
-
-@contextlib.contextmanager
-def create_tempdir():
-    with tempfile.TemporaryDirectory() as dirname:
-        with chdir(dirname):
-            yield dirname
-
-
-class TimeoutException(Exception):
-    pass
-
-
-class WriteOnlyStringIO(io.StringIO):
-    """ StringIO that throws an exception when it's read from """
-
-    def read(self, *args, **kwargs):
-        raise IOError
-
-    def readline(self, *args, **kwargs):
-        raise IOError
-
-    def readlines(self, *args, **kwargs):
-        raise IOError
-
-    def readable(self, *args, **kwargs):
-        """ Returns True if the IO object can be read. """
-        return False
-
-
-class redirect_stdin(contextlib._RedirectStream):  # type: ignore
-    _stream = 'stdin'
-
-
-@contextlib.contextmanager
-def chdir(root):
-    if root == ".":
-        yield
-        return
-    cwd = os.getcwd()
-    os.chdir(root)
-    try:
-        yield
-    except BaseException as exc:
-        raise exc
-    finally:
-        os.chdir(cwd)
-
-
-def reliability_guard(maximum_memory_bytes: Optional[int] = None):
-    """
-    This disables various destructive functions and prevents the generated code
-    from interfering with the test (e.g. fork bomb, killing other processes,
-    removing filesystem files, etc.)
-
-    WARNING
-    This function is NOT a security sandbox. Untrusted code, including, model-
-    generated code, should not be blindly executed outside of one. See the 
-    Codex paper for more information about OpenAI's code sandbox, and proceed
-    with caution.
-    """
-
-    if maximum_memory_bytes is not None:
-        import resource
-        resource.setrlimit(resource.RLIMIT_AS, (maximum_memory_bytes, maximum_memory_bytes))
-        resource.setrlimit(resource.RLIMIT_DATA, (maximum_memory_bytes, maximum_memory_bytes))
-        if not platform.uname().system == 'Darwin':
-            resource.setrlimit(resource.RLIMIT_STACK, (maximum_memory_bytes, maximum_memory_bytes))
-
-    faulthandler.disable()
-
-    import builtins
-    builtins.exit = None
-    builtins.quit = None
-
-    import os
-    os.environ['OMP_NUM_THREADS'] = '1'
-
-    os.kill = None
-    os.system = None
-    os.putenv = None
-    os.remove = None
-    os.removedirs = None
-    os.rmdir = None
-    os.fchdir = None
-    os.setuid = None
-    os.fork = None
-    os.forkpty = None
-    os.killpg = None
-    os.rename = None
-    os.renames = None
-    os.truncate = None
-    os.replace = None
-    os.unlink = None
-    os.fchmod = None
-    os.fchown = None
-    os.chmod = None
-    os.chown = None
-    os.chroot = None
-    os.fchdir = None
-    os.lchflags = None
-    os.lchmod = None
-    os.lchown = None
-    os.getcwd = None
-    os.chdir = None
-
-    import shutil
-    shutil.rmtree = None
-    shutil.move = None
-    shutil.chown = None
-
-    import subprocess
-    subprocess.Popen = None  # type: ignore
-
-    __builtins__['help'] = None
-
-    import sys
-    sys.modules['ipdb'] = None
-    sys.modules['joblib'] = None
-    sys.modules['resource'] = None
-    sys.modules['psutil'] = None
-    sys.modules['tkinter'] = None

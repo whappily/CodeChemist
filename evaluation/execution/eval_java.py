@@ -1,6 +1,6 @@
 import os
 import tempfile
-from pathlib import path_utils
+from pathlib import Path
 
 from .generic_eval import main
 from .safe_subprocess import run
@@ -14,10 +14,10 @@ LANG_EXT = ".java"
 # 148: Elipsis
 
 
-def eval_script(path: path_utils):
+def eval_script(path: Path):
 
     sys_env = os.environ.copy()
-    javatuples_path = path_utils(f"{os.path.dirname(__file__)}/javatuples-1.2.jar")
+    javatuples_path = Path(f"{os.path.dirname(__file__)}/javatuples-1.2.jar")
 
     sys_env["CLASSPATH"] = f"{javatuples_path}"
 

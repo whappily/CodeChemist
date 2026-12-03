@@ -238,7 +238,7 @@ class Translator(cpp.Translator):
             return [expr[expr.index("new ")+len("new "):expr.index("Arrays.asList(")]]
         if 'Optional.of(' in expr:
             return []
-        return re.findall("new (.+)\(", expr)
+        return re.findall(r"new (.+)\(", expr)
 
     def gen_literal(self, c: bool | str | int | float | None) -> Tuple[str, ast.Name]:
         """Translate a literal expression

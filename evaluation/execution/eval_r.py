@@ -1,9 +1,9 @@
 import os
 import subprocess
-from pathlib import path_utils
+from pathlib import Path
 
 
-def eval_script(path: path_utils):
+def eval_script(path: Path):
     try:
         # Assumes exit-code 0 is all okay
         # Run R on the file, capturing stderr
@@ -36,12 +36,12 @@ def eval_script(path: path_utils):
 
 
 def main():
-    directory = path_utils(
-        path_utils(__file__).parent, "..", "datasets", "R-keep-code_davinci_001_temp_0.2"
+    directory = Path(
+        Path(__file__).parent, "..", "datasets", "R-keep-code_davinci_001_temp_0.2"
     ).resolve()
 
     for filename in os.listdir(directory):
-        r = eval_script(path_utils.joinpath(directory, filename))
+        r = eval_script(Path.joinpath(directory, filename))
         filename = filename.split(".")[0]
         print(f"R,{filename},{r['status']}")
 

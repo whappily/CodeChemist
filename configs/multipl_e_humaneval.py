@@ -13,9 +13,10 @@ def getprompt(benchmark):
 
 
 class GetArg:
+    benchmark = 'multiple'
+
     def __init__(self,config):
         self.modelname=config['name']
-        self.benchmark='multiple'
         self.output_dir0=output_path(self.benchmark, self.modelname)
         self.output_dir=config.get('self.output_dir',self.output_dir0)
         if not os.path.exists(self.output_dir):

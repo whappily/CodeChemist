@@ -1,59 +1,58 @@
-from utils.core_utils import read_json_batch,write_jsonl,MOUDLE,logger
-import itertools
-from collections import defaultdict
-from utils.io_utils import build_prompt
 import asyncio
-from .model_base import async_qwen,generate_responses
+from collections import defaultdict
+from pathlib import Path
+
 from utils.code_utils import filterfnc
+from utils.core_utils import MOUDLE
+from utils.io_utils import build_prompt, write_jsonl
+
+from .model_base import async_qwen, generate_responses, make_sampling_params
 
 
-
-@MOUDLE.register_module(name='openai')
+@MOUDLE.register_module(name="openai")
 class VLLMModel:
     def __init__(self, **args):
-        self.args=args
-        self.sampling_params=[]
-        for tem,n in zip(self.args['temperature'],self.args['n_samples']):
-            self.sampling_params.append(dict(
-            n= n,
-            temperature=tem,
-            top_p= self.args.get('top_p', 0.95),
-            max_tokens=self.args['max_tokens'],
-            frequency_penalty=self.args.get('frequency_penalty', 0),
-            presence_penalty=0,) )
+        self.args = args
+        self.sampling_params = make_sampling_params(args)
 
-   
-    def generate(self,batchitem,outname):
-        get_prompt=build_prompt(self.args['prompt'])
+    def generate(self, batchitem, outname):
+        get_prompt = build_prompt(self.args["prompt"])
+        language = self.args["language"]
         tasks = []
-        for obj in batchitem:
-            prompt=get_prompt(obj,self.args['language'])
-            for params in  self.sampling_params:
-                tasks.append(async_qwen(self.args['modelname'],prompt,params,obj,self.args['language'],filterfnc))
-        results =asyncio.run(generate_responses(tasks))
-        mydics=[]
-        lastresult=defaultdict(list)
-        usage=defaultdict(list)
-        for result in results:
-            lastresult[result['task_id']].append((result['results']))
-            usage[result['task_id']].append((result['usage']))
-        for obj in batchitem:
-            if obj['task_id'] not in lastresult.keys():
+        for item in batchitem:
+            prompt = get_prompt(item, language)
+            tasks.extend(
+                async_qwen(self.args["modelname"], prompt, params, item, language, filterfnc)
+                for params in self.sampling_params
+            )
+
+        completions = defaultdict(list)
+        usage = defaultdict(list)
+        for result in asyncio.run(generate_responses(tasks)):
+            if result:
+                completions[result["task_id"]].extend(result["results"])
+                usage[result["task_id"]].append(result["usage"])
+
+        generated_tests = []
+        for item in batchitem:
+            task_id = int(item["task_id"])
+            values = completions.get(task_id)
+            if not values:
                 continue
-            value=list(itertools.chain(*lastresult[obj['task_id']]))
-   
-            if 'code' in outname:
-                # assert len(value)==10
-                obj[outname]=value
-                obj['usage']=usage[result['task_id']]
-                write_jsonl(self.args['resultpath'],obj)
-            else:
-                if self.args['benchmark']=='multiple':
-                    mydic={'task_id':obj['task_id'],'name':obj['name'],'pytests':value[0],'example_test':obj['example_test'],'usage':usage[result['task_id']]}
-                elif self.args['benchmark']=='mbppx':
-                    mydic={'task_id':obj['task_id'],'name':obj['name'],'pytests':value[0],'usage':usage[result['task_id']]}
-                mydics.append(mydic)
-            del lastresult[obj['task_id']]
-        assert not lastresult
-        return mydics
-            
+            if "code" in outname:
+                item[outname] = values
+                item["usage"] = usage[task_id]
+                result_path = Path(self.args["resultpath"])
+                result_path.parent.mkdir(parents=True, exist_ok=True)
+                write_jsonl(result_path, item)
+                continue
+            test = {
+                "task_id": item["task_id"],
+                "name": item["name"],
+                "pytests": values[0],
+                "usage": usage[task_id],
+            }
+            if self.args["benchmark"] == "multiple":
+                test["example_test"] = item["example_test"]
+            generated_tests.append(test)
+        return generated_tests

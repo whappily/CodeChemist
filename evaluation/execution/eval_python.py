@@ -1,9 +1,9 @@
-from pathlib import path_utils
+from pathlib import Path
 import os
 from .safe_subprocess import run
 
 
-def eval_script(path: path_utils):
+def eval_script(path: Path):
     os.environ["PATH"] = "miniconda3/envs/qwen/bin/:" + os.environ["PATH"]
     r = run(["python", str(path)])
     if r.timeout:

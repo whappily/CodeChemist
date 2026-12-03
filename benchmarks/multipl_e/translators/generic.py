@@ -5,7 +5,7 @@ import traceback
 from glob import glob
 import re
 import csv
-from pathlib import path_utils
+from pathlib import Path
 import argparse
 from .base import LanguageTranslator
 from typing import List
@@ -356,7 +356,7 @@ def translate_tests(
 
 
 # def list_originals(root):
-#     directory = path_utils(root)
+#     directory = Path(root)
 #     python_files = directory.glob('**/*.py')
 #     # print(python_files)
 #     # assumption: base filenames are in the format of HumanEval_X_*.py

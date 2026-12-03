@@ -38,10 +38,7 @@ export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 
 case "$benchmark" in
     livecodex|ag_livecodebench_x)
-        # 直接调用函数，避开原 CLI 丢弃一个位置参数的问题。
-        command=("$python_bin" -u -c
-            'import sys; from scripts.run_livecodebench import stage1s; stage1s(*sys.argv[1:])'
-            "$model" "$languages")
+        command=("$python_bin" -u -m scripts.run_livecodebench stage1s "$model" "$languages")
         ;;
     humaneval|multipl_e_humaneval)
         command=("$python_bin" -u -m scripts.run_experiment stage1s

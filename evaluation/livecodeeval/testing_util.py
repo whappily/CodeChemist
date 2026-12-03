@@ -18,9 +18,16 @@ from io import StringIO
 # used for testing the code that reads from input
 from unittest.mock import patch, mock_open
 
-from pyext import RuntimeModule
+from types import ModuleType
 
 from enum import Enum
+
+
+def _load_solution(source):
+    module = ModuleType("tmp_sol")
+    exec(compile(source, "<candidate>", "exec"), module.__dict__)
+    return module
+
 
 
 class CODE_TYPE(Enum):
@@ -113,7 +120,7 @@ def run_test(sample, test=None, debug=False, timeout=6):
                 print(f"sol = {sol}")
             signal.alarm(timeout)
             try:
-                tmp_sol = RuntimeModule.from_string("tmp_sol", "", sol)
+                tmp_sol = _load_solution(sol)
                 if "class Solution" not in test:
                     tmp = tmp_sol
                 else:
@@ -174,7 +181,7 @@ def run_test(sample, test=None, debug=False, timeout=6):
             method_name = "code"
             signal.alarm(timeout)
             try:
-                tmp_sol = RuntimeModule.from_string("tmp_sol", "", sol)
+                tmp_sol = _load_solution(sol)
                 tmp = tmp_sol
                 signal.alarm(0)
             except Exception as e:

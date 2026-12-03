@@ -195,7 +195,7 @@ class Translator:
         '''Any `Type(' is found to coerce to a new type
         '''
 
-        return re.findall(".+?\(", expr)
+        return re.findall(r".+?\(", expr)
 
     def update_type(self, right: Tuple[str, ast.Expr], expected_type: Tuple[str]) -> str:
         '''Coerce type of the right expression if it is different from the

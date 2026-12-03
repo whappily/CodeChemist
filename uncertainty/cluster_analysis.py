@@ -1,5 +1,4 @@
 from utils.project_paths import output_path
-from collections import defaultdict
 from utils.io_utils import read_jsonl,write_jsonls,write_jsonl,LANGUAGE_NAME
 from collections import Counter
 import numpy as np
@@ -11,8 +10,7 @@ import difflib
 from functools import partial
 import os
 from utils.core_utils import logger
-from pathlib import Path as path_utils
-import shutil
+from pathlib import Path
 
 def get_ast_sequence_universal(code, lang_name):
     """
@@ -198,125 +196,6 @@ def is_line_equal(py_line, cpp_line, tolerance=1e-4):
     return py_line == cpp_line
 
 
-
-# def merge_and_renumber_clusters(cpp_clusters, py_clusters):
-#     offset=10
-#     """
-#     将 Python 聚类合并到 C++ 聚类结果中。
-#     (交换了参数顺序，以 cpp_clusters 为基准，给 py_clusters 重编码)
-
-#     Args:
-#         cpp_clusters: C++ 聚类列表 [(content, indices), ...] (基准，会被修改)
-#         py_clusters: Python 聚类列表 [(content, indices), ...] (待合并)
-#         offset: Python 索引的起始偏移量 (默认为 10)
-
-#     Returns:
-#         合并后的 cpp_clusters 列表
-#     """
-    
-#     # 遍历每一个 Python 聚类 (输入源)
-#     for py_content, py_indices in py_clusters:
-        
-#         # 1. 重编码 Python 索引 (例如 '0' -> '10', '1' -> '11')
-#         # 给 py_clusters 的索引加上 offset
-#         new_indices = [int(idx) + offset for idx in py_indices]
-        
-#         is_merged = False
-        
-#         # 2. 尝试与现有的 C++ 聚类进行匹配
-#         for i, (cpp_content, cpp_indices) in enumerate(cpp_clusters):
-            
-#             # --- 关键注意 ---
-#             # 即使外层循环换了，比较函数 cppequalpython 的参数顺序通常建议保持不变：
-#             # (py_content, cpp_content)
-#             # 因为该函数内部是专门处理第一个参数里的 <N> 标签的。
-#             if cppequalpython(py_content, cpp_content)==1.0:
-                
-#                 # --- 匹配成功：合并索引 ---
-#                 # 将重编码后的 Python 索引追加到 C++ 的索引列表中
-#                 # print(f"Merge: Py cluster (size {len(new_indices)}) matches Cpp cluster {i}")
-#                 cpp_indices.extend(new_indices)
-                
-#                 # (可选) 重新排序索引，保持整洁
-#                 # cpp_indices.sort(key=lambda x: int(x))
-                
-#                 is_merged = True
-#                 break
-        
-#         # 3. 如果没有匹配到任何现有 C++ 聚类，则追加为新聚类
-#         if not is_merged:
-#             # print('py',py_content)
-#             # print('cpp',cpp_clusters)
-#             # assert 0
-#             # print(f"No match: Adding new cluster from Py (size {len(new_indices)})")
-#             # 将 Python 的内容和重编码后的索引作为新项加入
-#             # 注意：这里我们保留 py_content 作为新聚类的内容
-#             cpp_clusters.append((py_content, new_indices))
-            
-#     return cpp_clusters
-
-
-
-
-# def calculate_sharpness(clusters):
-#     """
-#     基于票差的阶梯尖锐度：
-#     - 差距 = 0 (并列第一): 0.0 分 (极高争议/混乱)
-#     - 差距 = 1: 0.5 分 (有争议)
-#     - 差距 > 1: 1.0 分 (无争议/尖锐)
-#     """
-#     # 1. 提取各聚类的票数并降序排列
-#     vote_counts = sorted([len(indices) for  indices in clusters], reverse=True)
-#     # 2. 边界情况：无投票
-#     if not vote_counts:
-#         return 0.0
-        
-#     # 3. 边界情况：只有一个聚类（全票通过）
-#     if len(vote_counts) == 1:
-#         # 只要有票且只有一家，差距视为远大于 1
-#         return 1.0 if vote_counts[0] > 0 else 0.0
-
-#     v1 = vote_counts[0]
-#     v2 = vote_counts[1]
-#     diff = v1 - v2
-
-#     # 4. 根据差距进行阶梯赋值
-#     if diff == 0:
-#         return 0.0
-#     elif diff == 1:
-#         return 0.25
-#     elif diff == 2:
-#         return 0.5
-#     elif diff == 3:
-#         return 0.75
-#     else:  # diff > 2
-#         return 1.0
-
-
-
-# def find_best_match_index(pythonitem, cppitem):
-    
-#     indexspy,py_content=get_all_clusters(pythonitem)
-#     indexscpps,cpp_contents=get_all_clusters(cppitem)
-    
-    
-#     #  低资源自己投票    
-#     if not indexscpps:
-#         return 0,0
-#     if not indexspy:
-#          return indexscpps[0][0],0
-#     target_py_content=py_content[0]
-#     scores=[]
-#     for cpp_content, indexscpp in zip(cpp_contents,indexscpps):
-#         score=cppequalpython(target_py_content, cpp_content)
-#         scores.append(score)
-#     maxscore=max(scores)
-#     maxindex=scores.index(maxscore)
-#     bestindex=int(indexscpps[maxindex][0])
-#     return bestindex,maxscore
-    
-
-
 def find_best_match_index1(target_py_content,cppitem):
     
     # indexm=12
@@ -354,31 +233,6 @@ def Ours1(item,pythonitem):
             bestindex=0
         scores=0
     return bestindex,scores
-
-
-
-# def bestofn0(modelname='Qwen2_5_1d5B',datasets='multiple'):
-#     base=output_path()
-#     methods='Ours3'
-#     pythondatas=read_jsonl(base+f'/{datasets}/{modelname}/out/python_out.jsonl')
-#     pythondic={}
-#     for data in pythondatas:
-#         pythondic[data['task_id']]=data['results']
-    
-    
-    
-#     for language in ['lua','cpp','java']:
-#         cppdatas=read_jsonl(base+f'/{datasets}/{modelname}/out/{language}_out.jsonl')
-        
- 
-#         oudics=[]
-#         for item in cppdatas:
-#             oudic=Ours(item,pythondic)
-#             oudics.append(oudic)
-#         folder_path=base+f'/{datasets}/{modelname}/{methods}'
-#         os.makedirs(folder_path, exist_ok=True)
-#         write_jsonls(f'{folder_path}/{language}_{methods}.jsonl',oudic,'w')
-                
 
 
 def cluster_codes_generic(code_list, sim_func=sacrebleu.sentence_bleu, min_similarity=40):
@@ -533,194 +387,84 @@ def calc_bleu_score(code_a, code_b):
     ).score
 
 
-# def clustering_results(modelname,language,datasets='multiple'):
-#     base=output_path()
-#     methods='Ours1'
+def _selection_inputs(directory, language, dataset):
+    def load_outputs(lang):
+        path = directory / "out" / f"{lang}_out.jsonl"
+        return {item["task_id"]: item["results"] for item in read_jsonl(path)}
 
-#     cppdatas=read_jsonl(base+f'/{datasets}/{modelname}/out/{language}_out.jsonl')
-#     cppdic={}
-#     for data in cppdatas:
-#         cppdic[data['task_id']]=data['results']
-#     oudic=[]
-
-
-#     datas=read_jsonl(base+f'/{datasets}/{modelname}/code/result_{language}.jsonl')
-#     resultdics={}
-#     for data in datas:
-#         indices = [i for i, item in enumerate(data['result']) if item]
-#         resultdics[data['task_id']]=indices
-    
-#     cppcode=read_jsonl(base+f'/{datasets}/{modelname}/code/{language}.jsonl','task_id')
-#     oudic=[]
-#     oudic1=[]
-#     for item in cppcode:
-#         # pythonitem=get_most_frequent_results(pythonitem)
-#         results_out,_=get_all_clusters(cppdic[item['task_id']])
-#         results_blu=cluster_codes_generic(item[f'{language}code'],calc_bleu_score,60)
-    
-#         results_ast=cluster_codes_generic(item[f'{language}code'],partial(calc_universal_similarity, language),70)
-#         results_size_length=cluster_codes_by_length(item[f'{language}code'], tolerance=10)
-
-#         results=resultdics[item['task_id']]
-#         lastresult=[]
-#         # if calculate_sharpness(results_out)==1.0 and len(results_out[0])>=8:
-#             # lastresult.append(True)
-#         # if results_blu[0][0] in results:
-#         #     lastresult.append(True)
-#         # if results_ast[0][0] in results:
-#         #     lastresult.append(True)
-#         if results_out and results_out[0][0] in results:
-#             oudic.append({'task_id':item['task_id'],'results_out':results_out, 'results_blu':results_blu,'results_ast':results_ast,'result':results,'lastresult':True})
-#         else:
-#             oudic1.append({'task_id':item['task_id'],'results_out':results_out, 'results_blu':results_blu,'results_ast':results_ast,'result':results,'lastresult':False})
-        
-#         # if results and not lastresult:
-#         #     oudic.append({'task_id':item['task_id'],'results_out':results_out, 'results_blu':results_blu,'results_ast':results_ast,'result':results,'lastresult':lasstre})
-#         # else:
-#         #     oudic1.append({'task_id':item['task_id'],'results_out':results_out, 'results_blu':results_blu,'results_ast':results_ast,'result':results,'lastresult':lastresult})
-#     write_jsonls(base+f'/{datasets}/{modelname}/out/{language}_right1.jsonl',oudic,'w')
-#     write_jsonls(base+f'/{datasets}/{modelname}/out/{language}_wrong1.jsonl',oudic1,'w')
-     
+    evaluations = {}
+    path = directory / "code" / f"result_{language}.jsonl"
+    if path.is_file():
+        passing = 1.0 if dataset == "livecodex" else True
+        for item in read_jsonl(path, "task_id"):
+            scores = item["result"] if "result" in item else item[f"{language}pass"]
+            evaluations[item["task_id"]] = [i for i, value in enumerate(scores) if value == passing]
+    return load_outputs(language), load_outputs("python"), evaluations
 
 
+def _choose_candidate(task_id, language, codes, outputs, python_outputs, passed, astsim,
+                      fallback, candidate_ids=None):
+    output_clusters, ast_clusters = [], []
+    if not isinstance(outputs, dict) or not outputs:
+        best_index, source = 0, "error"
+    else:
+        output_clusters, _ = get_all_clusters(outputs)
+        ast_clusters = cluster_codes_generic(codes, partial(calc_universal_similarity, language), astsim)
+        if candidate_ids is not None:
+            ast_clusters = [[candidate_ids[index] for index in group] for group in ast_clusters]
+        min_clusters = 0 if candidate_ids is not None else 1
+        if len(output_clusters) == 1 and min_clusters <= len(ast_clusters) <= 2:
+            best_index, source = output_clusters[0][0], "vote"
+        else:
+            if task_id not in python_outputs:
+                raise ValueError(f"Missing Python execution results for task {task_id}")
+            best_index, _ = fallback(outputs, python_outputs[task_id])
+            source = "elsehelp"
+    return {
+        "task_id": task_id, "results_out": output_clusters, "results_ast": ast_clusters,
+        "result": passed, f"{language}ours": best_index, "source": source,
+        "lastresult": best_index in passed if passed is not None else None,
+    }
 
 
-
-# def bestofn0(modelname,language,datasets,astsim=70):
-#     base=output_path()
-#     name1=base+f'/{datasets}/{modelname}/{language}_Ours.jsonl'
-#     dst=base+f'/{datasets}/{modelname}/select_{language}.jsonl'
-#     if os.path.exists(dst):
-#         os.rename(base+f'/{datasets}/{modelname}/select_{language}.jsonl',name1)
-#         folder_path=base+f'/{datasets}/{modelname}/Ours/'
-#         os.makedirs(folder_path, exist_ok=True)
-#         shutil.move(name1, folder_path)
-#         datas=read_jsonl(folder_path+f'/{language}_Ours.jsonl')
-#         oiuts=[]
-#         for data in datas:
-#             data['task_id']=data['id']
-#             del data['id']
-#             oiuts.append(data)
-#         write_jsonls(folder_path+f'/{language}_Ours.jsonl',oiuts,'w')
+def _write_selection(directory, language, results):
+    folder = directory / "Ours1"
+    folder.mkdir(parents=True, exist_ok=True)
+    write_jsonls(folder / f"{language}_Ours1.jsonl", results, "w")
 
 
-
-
-def bestofn(modelname,language,datasets,astsim=70,base=None):
-    methods='Ours1'
-    base=str(base or output_path())
-    cppdatas=read_jsonl(base+f'/{datasets}/{modelname}/out/{language}_out.jsonl')
-    cppdic={}
-    for data in cppdatas:
-        try:
-            cppdic[data['task_id']]=data['results']
-        except:
-            print(data['task_id'])
-            assert 0
-               
-    pythondatas=read_jsonl(base+f'/{datasets}/{modelname}/out/python_out.jsonl')
-    pythondic={}
-    for data in pythondatas:
-        pythondic[data['task_id']]=data['results']
-        
-    resultdics={}
-    evaluation_path=base+f'/{datasets}/{modelname}/code/result_{language}.jsonl'
-    if os.path.isfile(evaluation_path):
-        for data in read_jsonl(evaluation_path,'task_id'):
-            flag=1.0 if datasets=='livecodex' else True
-            resultdics[data['task_id']]=[i for i,item in enumerate(data['result']) if item==flag]
-              
-    cppcode=read_jsonl(base+f'/{datasets}/{modelname}/code/{language}.jsonl','task_id')
-    oudic=[]
-    for item in cppcode:
-        if not item['task_id'] in list(cppdic.keys()):
+def bestofn(modelname, language, datasets, astsim=70, base=None):
+    directory = Path(base or output_path(), datasets, modelname)
+    outputs, python_outputs, evaluations = _selection_inputs(directory, language, datasets)
+    results = []
+    for item in read_jsonl(directory / "code" / f"{language}.jsonl", "task_id"):
+        task_id = item["task_id"]
+        if task_id not in outputs:
             continue
-        results_out=[]
-        results_ast=[]
-        results=resultdics.get(item['task_id'])
-        if not cppdic[item['task_id']] or not isinstance(cppdic[item['task_id']],dict):
-            bestindex=0
-            source='error'
-        else:
-            results_out,_=get_all_clusters(cppdic[item['task_id']])
-            results_ast=cluster_codes_generic(item[f'{language}code'],partial(calc_universal_similarity, language),astsim)
-            
-            if len(results_out)==1 and 1<=len(results_ast)<=2:
-                bestindex=results_out[0][0]
-                source='vote'
-            elif item['task_id'] in list(pythondic.keys()):
-                bestindex,scores=Ours(cppdic[item['task_id']],pythondic[item['task_id']])
-                source='elsehelp'
-            else:
-                raise ValueError(f"缺少任务 {item['task_id']} 的 Python 执行记录")
-
-        oudic.append({'task_id':item['task_id'],'results_out':results_out,'results_ast':results_ast,'result':results,f'{language}ours':bestindex,'source':source,'lastresult': bestindex in results if results is not None else None})
-    folder_path=base+f'/{datasets}/{modelname}/{methods}'
-    os.makedirs(folder_path, exist_ok=True)
-    write_jsonls(f'{folder_path}/{language}_{methods}.jsonl',oudic,'w')
+        results.append(_choose_candidate(
+            task_id, language, item[f"{language}code"], outputs[task_id], python_outputs,
+            evaluations.get(task_id), astsim, Ours,
+        ))
+    _write_selection(directory, language, results)
 
 
-
-def bestofn_livecode(modelname,language,datasets,astsim=70,base=None,codebase=None):
-    methods='Ours1'
-    base=str(base or output_path())
-    codebase=path_utils(codebase or path_utils(base)/'livecodex_code')
-    
-    cppdatas=read_jsonl(base+f'/{datasets}/{modelname}/out/{language}_out.jsonl')
-    cppdic={}
-    for data in cppdatas:
-        try:
-            cppdic[data['task_id']]=data['results']
-        except:
-            print(data['task_id'])
-            assert 0
-    pythondics=read_jsonl(base+f'/{datasets}/{modelname}/out/python_out.jsonl')
-    pythondic={}
-    for data in pythondics:
-        try:
-            pythondic[data['task_id']]=data['results']
-        except:
-            print(data['task_id'])
-            assert 0        
-    resultdics={}
-    evaluation_path=base+f'/{datasets}/{modelname}/code/result_{language}.jsonl'
-    if os.path.isfile(evaluation_path):
-        for data in read_jsonl(evaluation_path,'task_id'):
-            flag=1.0 if datasets=='livecodex' else True
-            resultdics[data['task_id']]=[i for i,item in enumerate(data['result']) if item==flag]
-    folder_path=base+f'/{datasets}/{modelname}/{methods}'
-    os.makedirs(folder_path, exist_ok=True)
-    
-    oudics=[]
-    for task_id,outputs in cppdic.items():
-        codes=[]
-        candidate_ids=sorted(int(codeid) for codeid in outputs) if isinstance(outputs,dict) else []
-        for codeid in candidate_ids:
-            snippet_f=codebase/modelname/language/str(task_id)/f'{codeid}{LANGUAGE_NAME[language]}'
-            code=snippet_f.read_text(encoding="utf-8")
-            codes.append(code.strip())
-
-        results=resultdics.get(task_id)
-        if not task_id in cppdic.keys() or not cppdic[task_id] or not isinstance(cppdic[task_id],dict):
-            bestindex=0
-            source='error'
-            results_out=[]
-            results_ast=[]
-        else:
-            results_out,_=get_all_clusters(cppdic[task_id])
-            results_ast=cluster_codes_generic(codes,partial(calc_universal_similarity, language),astsim)
-            # AST clustering indexes the code list; map back to actual file IDs.
-            results_ast=[[candidate_ids[index] for index in group] for group in results_ast]
-            if len(results_out)==1 and len(results_ast)<=2:
-                bestindex=results_out[0][0]
-                source='vote'
-            else:
-                bestindex,scores=Ours1(cppdic[task_id],pythondic[task_id])
-                source='elsehelp'
-        oudic={'task_id':task_id,'results_out':results_out,'results_ast':results_ast,'result':results,f'{language}ours':bestindex,'source':source,'lastresult': bestindex in results if results is not None else None}
-
-        oudics.append(oudic)
-    write_jsonls(f'{folder_path}/{language}_{methods}.jsonl',oudics,'w')
+def bestofn_livecode(modelname, language, datasets, astsim=70, base=None, codebase=None):
+    root = Path(base or output_path())
+    directory = root / datasets / modelname
+    codebase = Path(codebase or root / "livecodex_code") / modelname / language
+    outputs, python_outputs, evaluations = _selection_inputs(directory, language, datasets)
+    results = []
+    for task_id, task_outputs in outputs.items():
+        candidate_ids = sorted(map(int, task_outputs)) if isinstance(task_outputs, dict) else []
+        candidates = [
+            (codebase / str(task_id) / f"{code_id}{LANGUAGE_NAME[language]}").read_text(encoding="utf-8").strip()
+            for code_id in candidate_ids
+        ]
+        results.append(_choose_candidate(
+            task_id, language, candidates, task_outputs, python_outputs,
+            evaluations.get(task_id), astsim, Ours1, candidate_ids,
+        ))
+    _write_selection(directory, language, results)
 
 
 def statistics(modelname,language,datasets='multiple'):

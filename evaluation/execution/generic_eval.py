@@ -18,7 +18,7 @@
 
 import argparse
 import sys
-from pathlib import path_utils
+from pathlib import Path
 from sys import exit as sysexit
 
 
@@ -58,7 +58,7 @@ def main(eval_script, language, extension):
     )
     args = args.parse_args()
 
-    directory = path_utils(args.directory).resolve()
+    directory = Path(args.directory).resolve()
 
     files_sorted = list_files(directory, extension)
 
@@ -77,8 +77,8 @@ def main(eval_script, language, extension):
     passed = 0
     syntax_error = 0
 
-    results_file = path_utils(
-        path_utils(__file__).parent, "..", "results", language.lower() + ".csv"
+    results_file = Path(
+        Path(__file__).parent, "..", "results", language.lower() + ".csv"
     ).resolve()
 
     with open(results_file, "w") as f:
@@ -114,7 +114,7 @@ def main_check_stubs(check_script, language, extension):
     )
     args = args.parse_args()
 
-    directory = path_utils(args.directory).resolve()
+    directory = Path(args.directory).resolve()
 
     files_sorted = list_files(directory, extension)
 
@@ -132,8 +132,8 @@ def main_check_stubs(check_script, language, extension):
     total = 0
     passed = 0
 
-    results_file = path_utils(
-        path_utils(__file__).parent, "..", "check_results", language.lower() + ".csv"
+    results_file = Path(
+        Path(__file__).parent, "..", "check_results", language.lower() + ".csv"
     ).resolve()
 
     with open(results_file, "w") as f:

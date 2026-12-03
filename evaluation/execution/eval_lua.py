@@ -1,9 +1,9 @@
-from pathlib import path_utils
+from pathlib import Path
 
 from .safe_subprocess import run
 
 
-def eval_script(path: path_utils):
+def eval_script(path: Path):
     r = run(["lua", str(path)])
     if r.timeout:
         status = "Timeout"

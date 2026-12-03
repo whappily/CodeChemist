@@ -1,9 +1,9 @@
-from pathlib import path_utils
+from pathlib import Path
 
 from .safe_subprocess import run
 
 
-def eval_script(path: path_utils):
+def eval_script(path: Path):
     result = run(["julia", str(path)], timeout_seconds=5)
     if result.timeout:
         status = "Timeout"

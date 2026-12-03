@@ -11,7 +11,7 @@ git clone --branch icml --recurse-submodules https://github.com/whappily/CodeChe
 cd CodeChemist
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install aiohttp numpy pandas fastparquet jsonlines tqdm mmengine sacrebleu scikit-learn tree-sitter-language-pack huggingface_hub
+python -m pip install aiohttp numpy pandas fastparquet jsonlines tqdm mmengine sacrebleu scikit-learn tree-sitter-language-pack==0.13.0 huggingface_hub
 ```
 
 执行候选程序需要相应语言的运行环境或容器。

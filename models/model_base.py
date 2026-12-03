@@ -69,77 +69,72 @@ def getdspyapi(name):
         )
 
 
-async def async_qwen(apiname,prompt,Params,obj=None,language=None,filterfn=None):
-    api_url,headers,modelname=getmodelapi(apiname)
-    # if 'o4_mini' in apiname and 'top_p' in Params.keys():
-    #     del Params['top_p']
-    data = { "model": modelname,
+def make_sampling_params(config):
+    return [
+        {
+            "n": count,
+            "temperature": temperature,
+            "top_p": config.get("top_p", 0.95),
+            "max_tokens": config["max_tokens"],
+            "frequency_penalty": config.get("frequency_penalty", 0),
+            "presence_penalty": 0,
+        }
+        for temperature, count in zip(config["temperature"], config["n_samples"])
+    ]
+
+
+async def _request_completions(apiname, prompt, params):
+    url, headers, model = getmodelapi(apiname)
+    data = {
+        "model": model,
         "messages": [{"role": "user", "content": prompt}],
-        # 'response_format':{"type": "json_object"},
-        **Params}
-    timeout = aiohttp.ClientTimeout(total=600)  
+        **params,
+    }
+    timeout = aiohttp.ClientTimeout(total=600)
     async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(api_url, headers=headers, json=data) as response:
-            response_json = await response.json()
-            results=[]
-            if 'choices' not in response_json:
-                print(response_json)
-                return 0
-            total_tokens=response_json['usage']['total_tokens']
-            completion_tokens=response_json['usage']['completion_tokens']
-            for res in response_json['choices']:
-                myres=res['message']['content']
-                if not isinstance(myres, list):
-                    if myres==None:
-                        continue
-                    
-                    if filterfn==None:
-                        results.append(myres)
-                    else:
-                        results.append(filterfn(myres,obj,language))
-                else:
-                    assert 0
-    if 'task_id' in obj.keys():
-        return {'task_id':int(obj['task_id']),'results':results,'usage':[total_tokens,completion_tokens]}
-    elif 'question_id' in obj.keys():
-        return {'task_id':obj['question_id'],'results':results,'usage':[total_tokens,completion_tokens]}
+        async with session.post(url, headers=headers, json=data) as response:
+            payload = await response.json()
+
+    if "choices" not in payload:
+        return None
+
+    results = []
+    for choice in payload["choices"]:
+        content = choice["message"]["content"]
+        if isinstance(content, list):
+            raise ValueError("Expected a text completion")
+        if content is not None:
+            results.append(content)
+    usage = payload["usage"]
+    return results, [usage["total_tokens"], usage["completion_tokens"]]
+
+
+async def async_qwen(apiname, prompt, Params, obj=None, language=None, filterfn=None):
+    completion = await _request_completions(apiname, prompt, Params)
+    if completion is None or obj is None:
+        return 0
+    results, usage = completion
+    if filterfn is not None:
+        results = [filterfn(result, obj, language) for result in results]
+    if "task_id" in obj:
+        task_id = int(obj["task_id"])
+    elif "question_id" in obj:
+        task_id = obj["question_id"]
     else:
         return 0
-    
-    
-async def async_llm(apiname,prompt,Params,task_id):
-    api_url,headers,modelname=getmodelapi(apiname)
-    if 'o4_mini' in apiname and 'top_p' in Params.keys():
-        del Params['top_p']
-    data = {
-        "model": modelname,
-        "messages": [{"role": "user", "content": prompt}],
-        **Params,
-    }
-    
-    timeout = aiohttp.ClientTimeout(total=600)  
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(api_url, headers=headers, json=data) as response:
-            response_json = await response.json()
-            results=[]
-            if 'choices' not in response_json:
-                print(response_json)
-                return 0
-            total_tokens=response_json['usage']['total_tokens']
-            completion_tokens=response_json['usage']['completion_tokens']
-            for res in response_json['choices']:
-                myres=res['message']['content']
-                if not isinstance(myres, list):
-                    if myres==None:
-                        continue
+    return {"task_id": task_id, "results": results, "usage": usage}
 
-                    results.append(myres)
-                else:
-                    assert 0
 
-    return {'task_id':task_id,'results':results,'usage':[total_tokens,completion_tokens]}
+async def async_llm(apiname, prompt, Params, task_id):
+    params = Params.copy()
+    if "o4_mini" in apiname:
+        params.pop("top_p", None)
+    completion = await _request_completions(apiname, prompt, params)
+    if completion is None:
+        return 0
+    results, usage = completion
+    return {"task_id": task_id, "results": results, "usage": usage}
 
 
 async def generate_responses(tasks):
-    results = await asyncio.gather(*tasks)
-    return results
+    return await asyncio.gather(*tasks)

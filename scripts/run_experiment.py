@@ -4,7 +4,7 @@ import time
 os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 from mmengine.config import Config
 from models import build_model
-from utils.core_utils import import_funs_from_path,logger,write_jsonl
+from utils.core_utils import import_funs_from_path, logger
 from utils.io_utils import getdatassetbatch,read_jsonl,getmyargs
 from evaluation import build_evaluation
 
@@ -25,15 +25,10 @@ def codegen(args):
         havas=[]
     logger.info(havas)
     codegen_list=getdatassetbatch(args['datapath'],2,'',None,havas)
-    for index,batch in enumerate(codegen_list):
-        
-        t0 = time.time()
-        model.generate(batch,outname)
-        print(time.time()-t0)
-        assert 0
-        logger.info(f'index:{index}')
-        del batch
-    print(language,'Over')  
+    for index, batch in enumerate(codegen_list):
+        model.generate(batch, outname)
+        logger.info(f"index:{index}")
+    logger.info(f"{language} generation finished")
 
 
 def hplvote(benchmark,names,language1):
@@ -53,18 +48,9 @@ def hplvote(benchmark,names,language1):
         pythonvote(args.cppmodel,args.testcasemodel)
         logger.info('hplvote over')
 
-def iocasegen(benchmark,names,language1):
-    selectpath=f'selection/iotestcasegen.py'
-    logger.info(selectpath)
-    bestofns=import_funs_from_path(selectpath,'bestofns')
-    bestofns()
-
-
-
 def stage1s(benchmark,name1,language1):
     names=name1.split('+')
     languages=language1.split('+')
-    pythonvote=import_funs_from_path('selection/python_selector.py','bestofns')
     for language in languages:
         for name in names:
             t0 = time.time()
@@ -74,8 +60,9 @@ def stage1s(benchmark,name1,language1):
             print(dic2)
             argspath=getmyargs(dic2)
             if language=='test':
+                pythonvote = import_funs_from_path("selection/python_selector.py", "bestofns")
                 pythonvote(argspath)
-                return 0
+                continue
             args =  Config.fromfile(argspath)
             logger.add_file_handler(args.output_dir+'/stage1.log','a')
             args0=getattr(args,f'{language}model')
@@ -114,39 +101,8 @@ def evaluations(benchmark,names,languages):
 def allstages(benchmark,names,languages,stages):
     stages=stages.split('+')
     for stage in stages:
-        globals()[stage](names,languages)
-    
-    
+        {"stage1s": stage1s, "evaluations": evaluations}[stage](benchmark, names, languages)
 
-def elsemethod(argspath,language,method='Vote'):
-    # args =  Config.fromfile(argspath)
-    # args0=getattr(args,f'{language}model')
-    # args0,args.testcasemodel
-    
-    method_dirs = {'llmjudge': 'llm_judge'}
-    if method in ['llmjudge']:
-        bestofns=import_funs_from_path(f"baselines/{method_dirs[method]}/judge.py",'bestofns')
-    else:
-        bestofns=import_funs_from_path(f'selection/adaptive_selector.py','bestofns')
-        
-    bestofns(argspath,language,method)
-
-
-def methods(benchmark,name1,language1,methods='vote'):
-    names=name1.split('+')
-    languages=language1.split('+')
-    methods=methods.split('+')
-    for name in names:
-        dic2={
-            "argspath":f"configs/{benchmark}.py",
-            "name":name,
-            }
-        print(dic2)
-        argspath=getmyargs(dic2)
-        for method in  methods:
-            print(method,'method')
-            for language in languages:
-                elsemethod(argspath,language,method)
 
 if __name__ == "__main__":
     if len(sys.argv) > 2:

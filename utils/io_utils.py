@@ -1,4 +1,3 @@
-from .core_utils import import_funs_from_path
 import pandas as pd
 import glob
 import jsonlines
@@ -9,7 +8,7 @@ import pickle
 import zlib
 import base64
 import re
-from .core_utils import estimate_pass_at_k,logger
+from .core_utils import estimate_pass_at_k, import_funs_from_path, logger, write_jsonl, write_jsonls
 import numpy as np
 from collections import Counter
 
@@ -26,16 +25,6 @@ LANGUAGE_NAME = {
    "r"          : ".R",
 }
 
-def write_jsonls(path,array,flag='a'):
-    with jsonlines.open(path, flag) as f:
-        # w.write(obj)
-        for item in array:
-            f.write(item)
-def write_jsonl(path,obj,flag='a'):
-    with jsonlines.open(path, flag) as f:
-        f.write(obj)
-        
-        
 def get_most_common_per_column(matrix):
     """
     获取二维数组每一列出现次数最多的字符串和次数
@@ -212,7 +201,7 @@ def build_prompt(name):
 
 
 def getdatasset(path,idname='question_id',id_range=None,exceptrange=None):
-    types=path.rsplit('.',1)[1]
+    types=str(path).rsplit('.',1)[1]
     print(types)
 
     if types=='parquet':
@@ -221,7 +210,7 @@ def getdatasset(path,idname='question_id',id_range=None,exceptrange=None):
         return read_jsonl(path,idname,id_range,exceptrange)
 
 def getdatassetbatch(path,batch=36,benchmarks='',id_range=None,exceptrange=None):
-    types=path.rsplit('.',1)[1]
+    types=str(path).rsplit('.',1)[1]
     if benchmarks=='livecodex':
         readparq=readparquetbatch_liv
         read_json=readparquetbatch
@@ -250,17 +239,7 @@ def decompress_lcb_private_tests(text: str):
     return {'input':in_strs,'output':ou_strs}
     
 def decomopress(text):
-    Ptests=[]
-    matches = re.findall(r"`([^`]*)`", text, re.S)
-    for i, m in enumerate(matches):
-        Ptests.append(m)
-    
-    # matches = re.findall(r'"input":\s*"([^"]+)"}', text)
-
-    for i, m in enumerate(matches, 1):
-        Ptests.append(m)
-    test_cases = list(set(Ptests))
-    return test_cases
+    return list(dict.fromkeys(re.findall(r"`([^`]*)`", text, re.S)))
 
 
 def calculatepass(totals,corrects):
@@ -274,15 +253,6 @@ def calculatepass(totals,corrects):
     for num in pass_at_k.values():
         nums.append(round(num*100, 2))
     return nums
-
-
-def getmyargs(dic0):
-    getarg=import_funs_from_path(dic0['argspath'],'getarg')
-    argpath=getarg(dic0)
-    return argpath
-
-
-
 
 
 def getnums(results,name,k,target=1.0):

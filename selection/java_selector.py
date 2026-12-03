@@ -1,3 +1,5 @@
+from selection.common.java import pytest2java
+from utils.code_utils import javacodefilt
 from benchmarks.multipl_e.translators.java import Translator
 from benchmarks.multipl_e.translators.generic import translate_tests
 import ast
@@ -8,9 +10,9 @@ import io, contextlib
 from typing import *
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from evaluation.humaneval_runnereval.execution import check_correctness
-from utils.core_utils import logger,logger,IMPORT_HELPER
-from selection.bases.python import genpytest
+from evaluation.humanevalxeval.execution import check_correctness
+from utils.core_utils import logger, IMPORT_HELPER
+from selection.common.python import genpytest
 
 
 
@@ -20,7 +22,7 @@ def argsgen(java_testcode,tmp,task_id,codeid,testid):
         os.makedirs(tmp_dir,exist_ok=True)
     name=os.path.join(tmp_dir,f'Main_{testid}.java')
     open(name, 'w').write(java_testcode)
-    args=(str(codeid),name,'java',tmp_dir,f'Main_{testid}',7)
+    args = (name, codeid, task_id, 'java', 7)
     return args
 
 
@@ -74,7 +76,8 @@ def bestofnitem(item,caseitem,tmp):
         for futures in submit_tasks(executor):
             for future in futures:
                 result = future.result()
-                lastresults[result["task_id"]].append(result["passed"]) 
+                for code_id, passed in result.items():
+                    lastresults[code_id].append(passed)
                 
 
     for key, result in lastresults.items():
@@ -88,6 +91,5 @@ def bestofnitem(item,caseitem,tmp):
     
     logger.info(f"{item['task_id']},'max_key:{max_key}")
     del lastresults
-    del item
     return int(max_key),bestresult
 
