@@ -1,10 +1,10 @@
 # CodeChemist
 
-CodeChemist 结合程序执行结果和抽象语法树（AST）相似度，从多语言代码生成的结果中选择候选程序。实验覆盖 Ag-LiveCodeBench-X、MultiPL-E HumanEval 和 MBPP。
+CodeChemist selects among generated programs in multiple languages using execution results and abstract syntax tree (AST) similarity. The experiments cover Ag-LiveCodeBench-X, MultiPL-E HumanEval, and MBPP.
 
-## 安装
+## Setup
 
-在 Python 3.12 或更高版本的环境中运行以下命令。
+Use Python 3.12 or later and a runtime or container for each language you evaluate.
 
 ```bash
 git clone --branch icml --recurse-submodules https://github.com/whappily/CodeChemist.git
@@ -14,35 +14,35 @@ source .venv/bin/activate
 python -m pip install aiohttp numpy pandas fastparquet jsonlines tqdm mmengine sacrebleu scikit-learn tree-sitter-language-pack==0.13.0 huggingface_hub
 ```
 
-执行候选程序需要相应语言的运行环境或容器。
+Configure the model service in [models/model_base.py](models/model_base.py). For local checkpoints, see the directory layout in [utils/path_utils.py](utils/path_utils.py).
 
-## 数据准备
+## Data
 
-按实验需要下载 [Ag-LiveCodeBench-X](https://huggingface.co/datasets/nuprl/Ag-LiveCodeBench-X) 或 [MultiPL-E](https://huggingface.co/datasets/nuprl/MultiPL-E)。
+Download [Ag-LiveCodeBench-X](https://huggingface.co/datasets/nuprl/Ag-LiveCodeBench-X) or [MultiPL-E](https://huggingface.co/datasets/nuprl/MultiPL-E) for your experiment.
 
 ```bash
 hf download nuprl/Ag-LiveCodeBench-X --repo-type dataset --local-dir datasets/Ag-LiveCodeBench-X
 hf download nuprl/MultiPL-E --repo-type dataset --local-dir datasets/MultiPL-E
 ```
 
-Ag-LiveCodeBench-X 默认读取 `datasets/Ag-LiveCodeBench-X/data/*.parquet`。MultiPL-E 的 Parquet 文件位置由 [实验配置](configs/) 中的 `datapath` 指定。按所选配置另行准备 `datasets/multiple/` 下的 Python JSONL、`*-pyprompt.jsonl` 和生成的测试用例。
+Ag-LiveCodeBench-X reads `datasets/Ag-LiveCodeBench-X/data/*.parquet` by default. For MultiPL-E, check `datapath` in the relevant [experiment configuration](configs/) and prepare the required Python JSONL files, prompts (`*-pyprompt.jsonl`), and generated tests under `datasets/multiple/`.
 
-模型服务的配置入口见 [models/model_base.py](models/model_base.py)。本地模型放在 `local_models/`，目录名见 [utils/path_utils.py](utils/path_utils.py)。
+## Experiments
 
-## 运行实验
-
-以下示例在 Ag-LiveCodeBench-X 上生成 Python 和 C++ 候选程序。
+Generate Python and C++ candidates for Ag-LiveCodeBench-X.
 
 ```bash
 bash generate.sh Qwen2_5_32B python+cpp livecodex
 ```
 
-单独执行候选程序，将 `python_out.jsonl` 和目标语言的 `<语言>_out.jsonl` 放入 `../outputs/<数据集目录>/<模型>/out/`，再运行选择脚本。Lua 执行需要 `datasets/luaunit/luaunit.lua`，部分 C++ 测试生成步骤需要项目根目录下的 `cppout.h`。
+Execute the candidates separately and place `python_out.jsonl` and the target language's `<language>_out.jsonl` under `<output-root>/<benchmark-dir>/<model>/out/`. Each JSONL record contains a `task_id` and a `results` mapping from candidate IDs to lists of test outputs. Lua evaluation requires `datasets/luaunit/luaunit.lua`, and some C++ test-generation steps require `cppout.h` in the repository root.
+
+Run candidate selection once those files are available.
 
 ```bash
 bash select.sh Qwen2_5_32B python+cpp livecodex
 ```
 
-两个脚本均接收 `[模型] [语言] [数据集]`，多个模型或语言用 `+` 分隔。参数 `livecodex`、`humaneval`、`mbpp` 分别对应输出子目录 `livecodex`、`multiple`、`mbppx`。
+Both scripts take `[model] [language] [benchmark]` and accept `+` to join multiple models or languages. The benchmark arguments `livecodex`, `humaneval`, and `mbpp` map to the output subdirectories `livecodex`, `multiple`, and `mbppx`, respectively. Set `DRY_RUN=1` to preview either command.
 
-输出根目录默认为 `../outputs/`，可通过 `OUTPUT_ROOT` 设置。选择结果写入 `<输出根目录>/<数据集目录>/<模型>/Ours1/<语言>_Ours1.jsonl`。设置 `DRY_RUN=1` 可预览命令。
+The output root defaults to `../outputs/` and can be set with `OUTPUT_ROOT`. Selection writes `<output-root>/<benchmark-dir>/<model>/Ours1/<language>_Ours1.jsonl`.
