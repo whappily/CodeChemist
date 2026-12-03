@@ -1,10 +1,9 @@
-from .base import extract_fns_from_ast_cpp
+from .base import extract_fns_from_ast_cpp, genwork as genwork
 from utils.project_paths import project_path
 from benchmarks.multipl_e.translators.cpp import Translator as Translator0
 from benchmarks.multipl_e.translators.cpp_no_type import Translator
 from benchmarks.multipl_e.translators.generic import translate_tests
 import ast
-import os
 import io, contextlib
 
 translator=Translator()
@@ -221,20 +220,3 @@ def translate_cpp_inputs(tests, in_types):
             converted.append(value)
         translated = pyexpr2cpp(Translator(), repr(tuple(converted)), character_keys)
         yield translated[1:-1], converted
-
-
-def genwork(cppcode,cppcase,task_id,codeid,testid,tmp):
-    cpp_testcode = f"{cppcode}\n{cppcase}"
-    tmp_dir = os.path.join(tmp)
-    if not os.path.exists(tmp):
-        os.makedirs(tmp_dir,exist_ok=True)
-    name=f"test_{task_id}_{codeid}_{testid}.cpp"
-    name=os.path.join(tmp_dir,name)
-    try:
-        open(name, 'w').write(cpp_testcode)
-    except:
-         open(name, 'w').write('')
-    args=(task_id,name,'cpp',tmp_dir,codeid)
-    
-    return args
-

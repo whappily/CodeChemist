@@ -1,7 +1,8 @@
 import re
 from typing import List
 from tree_sitter_language_pack import get_parser
-import os
+
+from .base import genpytest as genpytest, genwork as genwork
 
 
 
@@ -139,42 +140,6 @@ main()
 '''
 
 
-
-
-
-
-def genpytest(Ptest,pyoutput):
-    Flag=False
-    if "<str>" in pyoutput:
-        pyoutput=pyoutput.split('<str>')[1]
-        Flag=True
-    if Flag:
-        return f'''def check(candidate):
-    assert candidate{Ptest} == '{pyoutput}'
-'''
-    else:
-        return f'''def check(candidate):
-    assert candidate{Ptest} == {pyoutput}
-'''
-
-
-def genwork(cppcode,cppcase,task_id,codeid,testid,tmp):
-    cpp_testcode = f"{cppcode}\n{cppcase}"
-    tmp_dir = os.path.join(tmp)
-    if not os.path.exists(tmp):
-        os.makedirs(tmp_dir,exist_ok=True)
-    name=f"test_{task_id}_{codeid}_{testid}.cpp"
-    name=os.path.join(tmp_dir,name)
-    try:
-        open(name, 'w').write(cpp_testcode)
-    except:
-         open(name, 'w').write('')
-    args=(task_id,name,'cpp',tmp_dir,codeid)
-    
-    return args
-
-
-
 def pytestcode(pyfns,Ptests):
     smart_print='''
 def smart_print(data):
@@ -223,5 +188,3 @@ def main():
         smart_print(f'\\n')
 main()
 '''
-
-

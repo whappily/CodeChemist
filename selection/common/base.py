@@ -1,3 +1,4 @@
+import os
 import re
 from typing import List
 import ast
@@ -130,3 +131,19 @@ def extract_fns_from_ast_cpp(source_code):
                                                in_type.append(child3.text.decode())
 
     return fn,in_type,outtype
+
+
+def genwork(cppcode,cppcase,task_id,codeid,testid,tmp):
+    cpp_testcode = f"{cppcode}\n{cppcase}"
+    tmp_dir = os.path.join(tmp)
+    if not os.path.exists(tmp):
+        os.makedirs(tmp_dir,exist_ok=True)
+    name=f"test_{task_id}_{codeid}_{testid}.cpp"
+    name=os.path.join(tmp_dir,name)
+    try:
+        open(name, 'w').write(cpp_testcode)
+    except:
+         open(name, 'w').write('')
+    args=(task_id,name,'cpp',tmp_dir,codeid)
+
+    return args

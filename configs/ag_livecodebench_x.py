@@ -1,22 +1,11 @@
+from configs.base import BenchmarkConfig
+from utils.path_utils import getdatasetpath
 from utils.project_paths import output_path, project_path
 
-from datetime import datetime
-from utils.path_utils import getmodelspath,getdatasetpath,getsftmodelpath
-from utils.core_utils import Logger,logging
-import os
-import json
 
+class GetArg(BenchmarkConfig):
+    benchmark = 'livecodex'
 
-class GetArg:
-    def __init__(self,config):
-        
-        self.modelname=config['name']
-        self.benchmark='livecodex'
-        self.output_dir0=output_path(self.benchmark, self.modelname)
-        self.output_dir=config.get('self.output_dir',self.output_dir0)
-        if not os.path.exists(self.output_dir):
-            os.makedirs(self.output_dir)
-        
     def gencode(self,language):
         return dict(
         type="livecodex", 
@@ -84,25 +73,7 @@ class GetArg:
         modelname=self.modelname,
         codename='gentest',
     )
-   
-        
-        
+
+
 def getarg(config):
-    GetArg0=GetArg(config)
-    outsdict={
-        'output_dir':GetArg0.output_dir,
-        'pythonmodel':GetArg0.gencode('python'),
-        'testcasemodel':GetArg0.gentestcase(),
-        'cppmodel':GetArg0.gencode('cpp'),
-        'rmodel':GetArg0.gencode('r'),
-        'Juliamodel':GetArg0.gencode('Julia'),
-        'OCamlmodel':GetArg0.gencode('OCaml'),
-        'javamodel':GetArg0.gencode('java'),
-        'luamodel':GetArg0.gencode('lua'),}   
-    with open(f'{GetArg0.output_dir}/args.json', 'w') as f:
-        json.dump(outsdict, f, indent=2)
-    return f'{GetArg0.output_dir}/args.json'
-
-
-
-
+    return GetArg(config).write_args(('cpp', 'r', 'Julia', 'OCaml', 'java', 'lua'))

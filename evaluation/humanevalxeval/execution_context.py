@@ -21,8 +21,10 @@
 import contextlib
 import faulthandler
 import io
+import multiprocessing
 import os
 import platform
+import shutil
 import signal
 import tempfile
 from typing import Optional
@@ -47,7 +49,7 @@ def swallow_io():
     with contextlib.redirect_stdout(stream):
         with contextlib.redirect_stderr(stream):
             with redirect_stdin(stream):
-                yield
+                yield stream
 
 
 @contextlib.contextmanager
@@ -55,6 +57,32 @@ def create_tempdir():
     with tempfile.TemporaryDirectory() as dirname:
         with chdir(dirname):
             yield dirname
+
+
+def capture_python_output(test_code, timeout):
+    """Run a Python candidate in the evaluator child and collect its output."""
+    def execute(result):
+        with create_tempdir():
+            rmtree, rmdir, unlink, change_dir = shutil.rmtree, os.rmdir, os.unlink, os.chdir
+            try:
+                reliability_guard()
+                with swallow_io() as captured, time_limit(timeout):
+                    exec(test_code, {})
+                result.append(captured.getvalue())
+            except BaseException:
+                result.append("")
+            finally:
+                shutil.rmtree, os.rmdir, os.unlink, os.chdir = rmtree, rmdir, unlink, change_dir
+
+    with multiprocessing.Manager() as manager:
+        result = manager.list()
+        process = multiprocessing.Process(target=execute, args=(result,))
+        process.start()
+        process.join(timeout + 1)
+        if process.is_alive():
+            process.kill()
+            process.join()
+        return result[0] if result else ""
 
 
 class TimeoutException(Exception):

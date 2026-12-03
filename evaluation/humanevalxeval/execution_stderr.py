@@ -1,7 +1,7 @@
 from utils.project_paths import project_path
 from .execution_output import dicts_to_jsonl
 from .execution_context import (
-    TimeoutException, WriteOnlyStringIO, chdir, create_tempdir,
+    TimeoutException, WriteOnlyStringIO, capture_python_output, chdir, create_tempdir,
     redirect_stdin, reliability_guard, swallow_io, time_limit,
 )
 import os
@@ -173,53 +173,13 @@ def check_correctness_stderr(
     
 
 def py_correctness_output(
-        test_code:str,
-        id,
-        language_type: str,
-        tmp_dir: str = None,
-        timeout: float = 7.0,
+    test_code: str,
+    id,
+    language_type: str,
+    tmp_dir: str = None,
+    timeout: float = 7.0,
 ) -> Dict:
-    """
-    Evaluates the functional correctness of a completion by running the test
-    suite provided in the problem.
-    """
-    if not os.path.exists(tmp_dir):
-        os.makedirs(tmp_dir,exist_ok=True)
-
-    def unsafe_execute(tmp_dir):
-        if "python" in language_type.lower():
-            with create_tempdir():
-                # These system calls are needed when cleaning up tempdir.
-                import os
-                import shutil
-                rmtree = shutil.rmtree
-                rmdir = os.rmdir
-                chdir = os.chdir
-                # Disable functionalities that can make destructive changes to the test.
-                reliability_guard()
-                try:
-                    exec_globals = {}
-                    with swallow_io() as captured:
-                        with time_limit(timeout):
-                            exec(test_code, exec_globals)
-                        result.append(captured.getvalue())
-                except TimeoutException:
-                    result.append("")
-                except AssertionError as e:
-                    result.append("")
-                except BaseException as e:
-                    result.append("")
-                # Needed for cleaning up.
-                shutil.rmtree = rmtree
-                os.rmdir = rmdir
-                os.chdir = chdir
-    manager = multiprocessing.Manager()
-    result = manager.list()
-    p = multiprocessing.Process(target=unsafe_execute, args=(tmp_dir,))
-    p.start()
-    p.join(timeout=timeout + 1)
-    if p.is_alive():
-        p.kill()
-    if not result:
-        result.append("")
-    return {'id':id,'result':result[0]}
+    if tmp_dir is not None:
+        os.makedirs(tmp_dir, exist_ok=True)
+    output = capture_python_output(test_code, timeout) if "python" in language_type.lower() else ""
+    return {"id": id, "result": output}

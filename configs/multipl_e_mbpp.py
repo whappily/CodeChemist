@@ -1,5 +1,3 @@
-import json
-
 from configs.multipl_e_humaneval import GetArg as GetArgMultiple
 from utils.project_paths import project_path
 
@@ -26,21 +24,6 @@ class GetArg(GetArgMultiple):
         config_dict['resultpathio']=  project_path('datasets/multiple/mbpp-deepseek-io.jsonl')
         return config_dict
 
-        
+
 def getarg(config):
-    GetArg0=GetArg(config)
-    outsdict={
-        'output_dir':GetArg0.output_dir,
-        'pythonmodel':GetArg0.gencode('python'),
-        'testcasemodel':GetArg0.gentestcase(),
-        'cppmodel':GetArg0.gencode('cpp'),
-        'javamodel':GetArg0.gencode('java'),
-        'luamodel':GetArg0.gencode('lua'),}
-        # 'evaluation': GetArg0.genval()}      
-    with open(f'{GetArg0.output_dir}/args.json', 'w') as f:
-        json.dump(outsdict, f, indent=2)
-    return f'{GetArg0.output_dir}/args.json'
-
-
-
-
+    return GetArg(config).write_args(('cpp', 'java', 'lua'))
