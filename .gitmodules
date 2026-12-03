@@ -1,0 +1,3 @@
+[submodule "benchmarks/ag_livecodebench_x"]
+	path = benchmarks/ag_livecodebench_x
+	url = https://github.com/nuprl/Ag-LiveCodeBench-X.git
